@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>와플대학 2026 계절학기 실전 수강신청 포털</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      background-color: #f1f5f9;
+      color: #1e293b;
+    }
+    .waffle-navy { background-color: #162447; }
+    .waffle-navy-light { background-color: #1f3261; }
+    .waffle-gold { background-color: #f59e0b; }
+    .waffle-gold-text { color: #f59e0b; }
+    .portal-border { border: 1px solid #cbd5e1; }
+    .portal-header-cell {
+      background-color: #162447;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 0.85rem;
+      padding: 10px 8px;
+      text-align: center;
+      border-right: 1px solid #2d4278;
+    }
+    .portal-cell {
+      padding: 10px 8px;
+      font-size: 0.85rem;
+      border-bottom: 1px solid #e2e8f0;
+      border-right: 1px solid #e2e8f0;
+      vertical-align: middle;
+    }
+    /* 바코드 스타일 */
+    .barcode {
+      height: 48px;
+      background: repeating-linear-gradient(
+        to right,
+        #0f172a 0px, #0f172a 3px,
+        transparent 3px, transparent 5px,
+        #0f172a 5px, #0f172a 6px,
+        transparent 6px, transparent 9px,
+        #0f172a 9px, #0f172a 13px,
+        transparent 13px, transparent 15px
+      );
+    }
+    @keyframes pulse-fast {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+    .animate-pulse-fast {
+      animation: pulse-fast 0.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 최상단 대학교 포털 헤더 -->
+  <header class="waffle-navy text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-full waffle-gold flex items-center justify-center text-slate-900 font-black text-xl shadow-inner">
+          🧇
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold px-2 py-0.5 rounded bg-amber-500 text-slate-900">2026 계절학기</span>
+            <h1 class="text-lg sm:text-xl font-black tracking-tight">와플대학 실전 수강신청 시스템</h1>
+          </div>
+          <p class="text-xs text-slate-300">WAFFLE UNIVERSITY COURSE REGISTRATION PORTAL · 올클 챌린지</p>
+        </div>
+      </div>
+
+      <!-- 서버 시간 및 정각 시뮬레이션 컨트롤 -->
+      <div class="flex items-center gap-3 bg-slate-900/60 px-3 py-2 rounded-lg border border-slate-700">
+        <div class="text-right">
+          <div class="text-[11px] text-amber-400 font-bold">와플대학 표준 서버시간</div>
+          <div id="server-clock" class="font-mono text-base sm:text-lg font-black tracking-wider text-white">
+            10:00:00.00
+          </div>
+        </div>
+        <button onclick="startCountdownSim()" id="sim-btn"
+          class="bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold text-xs px-3 py-2 rounded shadow transition cursor-pointer whitespace-nowrap">
+          ⏱️ 정각 오픈 시뮬레이션
+        </button>
+      </div>
+    </div>
+
+    <!-- 학생 정보 서브 바 -->
+    <div class="waffle-navy-light border-t border-slate-700/80 text-xs">
+      <div class="max-w-7xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-slate-200">
+        <div class="flex flex-wrap items-center gap-4">
+          <span><strong>학번:</strong> 20268150</span>
+          <span><strong>성명:</strong> 와플러버 (디저트조리학과 3학년)</span>
+          <span><strong>신청가능학점:</strong> 최대 <span id="max-credits" class="text-amber-400 font-bold">9</span>학점</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+          <span class="text-emerald-300 font-medium">현재 동시접속자: <span id="concurrent-users" class="font-bold">14,820</span>명</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 카운트다운 오버레이 (시뮬레이션용) -->
+  <div id="countdown-overlay" class="hidden fixed inset-0 bg-slate-950/85 z-50 flex flex-col items-center justify-center text-white">
+    <p class="text-amber-400 font-bold text-lg mb-2">2026 계절학기 선착순 쿠폰 수강신청 오픈 임박</p>
+    <div id="countdown-number" class="text-8xl font-black tracking-tighter text-white drop-shadow-lg">3</div>
+    <p class="text-slate-300 text-sm mt-4">정각이 되면 버튼이 활성화됩니다. 광클을 준비하세요!</p>
+  </div>
+
+  <!-- 메인 콘텐츠 -->
+  <main class="max-w-7xl w-full mx-auto px-4 py-6 flex-1 space-y-6">
+
+    <!-- 공지사항 배너 -->
+    <div class="bg-amber-50 border-l-4 border-amber-500 p-4 rounded-r-lg shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="text-sm text-slate-800">
+        <span class="font-black text-amber-700 mr-1">[필독 공지]</span>
+        수강신청 성공 시 <strong>전국 와플대학 캠퍼스(매장) 즉시 사용 쿠폰(수강확인증)</strong>이 발급됩니다. 여석 소진 시 자동 마감되며, 마감 과목 도전 시 <strong>학사경고 면제권(위로 쿠폰)</strong>을 드립니다!
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button onclick="openTimetableModal()" class="bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold px-3 py-2 rounded transition cursor-pointer">
+          📅 내 시간표 미리보기 (<span id="registered-count">0</span>)
+        </button>
+      </div>
+    </div>
+
+    <!-- 필터 & 검색 영역 -->
+    <div class="bg-white p-4 rounded-lg portal-border shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs font-bold text-slate-500 mr-1">이수구분:</span>
+        <button onclick="filterCourses('ALL')" class="filter-btn active px-3 py-1.5 rounded text-xs font-bold bg-[#162447] text-white cursor-pointer" data-filter="ALL">전체과목</button>
+        <button onclick="filterCourses('전공필수')" class="filter-btn px-3 py-1.5 rounded text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer" data-filter="전공필수">전공필수 (계절학기 신메뉴)</button>
+        <button onclick="filterCourses('전공선택')" class="filter-btn px-3 py-1.5 rounded text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer" data-filter="전공선택">전공선택 (베스트 조합)</button>
+        <button onclick="filterCourses('교양필수')" class="filter-btn px-3 py-1.5 rounded text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer" data-filter="교양필수">교양필수 (토핑/음료)</button>
+      </div>
+      <div class="flex items-center gap-2 w-full sm:w-auto">
+        <input type="text" id="search-input" onkeyup="renderCourses()" placeholder="과목명(메뉴명) 검색..."
+          class="border border-slate-300 rounded px-3 py-1.5 text-xs w-full sm:w-56 focus:outline-none focus:border-amber-500">
+      </div>
+    </div>
+
+    <!-- 섹션 1: 개설 강좌 (선착순 쿠폰 리스트) -->
+    <section class="bg-white rounded-lg portal-border shadow-sm overflow-hidden">
+      <div class="bg-slate-100 px-4 py-3 border-b border-slate-300 flex items-center justify-between">
+        <h2 class="font-black text-slate-800 text-sm sm:text-base flex items-center gap-2">
+          <span>📋 2026학년도 계절학기 개설 강좌 조회</span>
+          <span class="text-xs font-normal text-slate-500">(선착순 정원 마감 주의)</span>
+        </h2>
+        <span class="text-xs text-slate-500">* [신청] 클릭 시 매크로 방지 퀴즈가 출제됩니다.</span>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full border-collapse min-w-[850px]">
+          <thead>
+            <tr>
+              <th class="portal-header-cell w-24">수강신청</th>
+              <th class="portal-header-cell w-24">이수구분</th>
+              <th class="portal-header-cell w-24">학수번호</th>
+              <th class="portal-header-cell text-left">교과목명 (와플대학 메뉴 및 혜택)</th>
+              <th class="portal-header-cell w-16">학점</th>
+              <th class="portal-header-cell w-28">담당교수</th>
+              <th class="portal-header-cell w-36">강의시간</th>
+              <th class="portal-header-cell w-36">여석 / 정원</th>
+            </tr>
+          </thead>
+          <tbody id="course-table-body">
+            <!-- JS로 렌더링 -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 섹션 2: 나의 수강신청 내역 및 발급된 쿠폰함 -->
+    <section class="bg-white rounded-lg portal-border shadow-sm overflow-hidden">
+      <div class="bg-[#162447] text-white px-4 py-3 flex items-center justify-between">
+        <h2 class="font-black text-sm sm:text-base flex items-center gap-2">
+          <span>🎓 나의 수강신청 확정 내역 (발급 쿠폰함)</span>
+        </h2>
+        <div class="text-xs">
+          신청 학점: <span id="current-credits" class="text-amber-400 font-black text-sm">0</span> / 9 학점
+        </div>
+      </div>
+
+      <div id="registered-list-container" class="p-4">
+        <div id="empty-registered" class="text-center py-8 text-slate-400 text-sm">
+          아직 수강신청에 성공한 과목(쿠폰)이 없습니다. 위 강좌 목록에서 <strong>[신청]</strong> 버튼을 눌러 올클에 도전하세요!
+        </div>
+        <div id="registered-cards" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 hidden">
+          <!-- 발급된 쿠폰 카드 렌더링 -->
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 푸터 -->
+  <footer class="bg-slate-800 text-slate-400 text-xs py-6 mt-10">
+    <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <div>
+        <strong class="text-slate-200">와플대학 교무처 학사지원팀</strong> | 본 페이지는 와플대학 마케팅 프로모션 기획용 인터랙티브 프로토타입입니다.
+      </div>
+      <div>© 2026 WAFFLE UNIVERSITY. All Rights Reserved.</div>
+    </div>
+  </footer>
+
+  <!-- 모달 1: 서버 대기열 연출 모달 -->
+  <div id="queue-modal" class="hidden fixed inset-0 bg-slate-900/75 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-sm w-full p-6 text-center shadow-2xl border-2 border-[#162447]">
+      <div class="w-12 h-12 border-4 border-amber-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+      <h3 class="text-lg font-black text-slate-900 mb-1">수강신청 접속 대기 중...</h3>
+      <p class="text-xs text-slate-500 mb-4">현재 동시 접속자가 폭주하여 순차적으로 처리 중입니다.</p>
+      <div class="bg-slate-100 rounded-lg p-3 mb-3">
+        <div class="text-xs text-slate-500">나의 대기 순번</div>
+        <div id="queue-number" class="text-2xl font-black text-[#162447]">1,482 명</div>
+      </div>
+      <p class="text-[11px] text-rose-600 font-bold animate-pulse-fast">※ 새로고침(F5)을 누르면 대기열 맨 뒤로 이동합니다!</p>
+    </div>
+  </div>
+
+  <!-- 모달 2: 매크로 방지 보안문자 (와플대학 밈 퀴즈) -->
+  <div id="captcha-modal" class="hidden fixed inset-0 bg-slate-900/75 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-300">
+      <div class="waffle-navy text-white px-5 py-3 flex items-center justify-between">
+        <span class="font-bold text-sm">🛡️ 매크로 방지 보안 인증 (와플능력시험)</span>
+        <button onclick="closeCaptchaModal()" class="text-slate-300 hover:text-white text-lg cursor-pointer">&times;</button>
+      </div>
+      <div class="p-5">
+        <div class="bg-amber-50 border border-amber-200 rounded-lg p-3 mb-4">
+          <div class="text-xs font-bold text-amber-800 mb-1">Q. 다음 질문을 읽고 정답을 선택하세요!</div>
+          <p id="captcha-question" class="text-sm font-black text-slate-900">질문 텍스트</p>
+        </div>
+        <div id="captcha-options" class="space-y-2 mb-4">
+          <!-- 선택지 버튼 렌더링 -->
+        </div>
+        <p id="captcha-error" class="hidden text-xs text-rose-600 font-bold mb-2">❌ 오답입니다! 다시 선택해주세요. (여석이 줄어들고 있습니다!)</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달 3: 수강신청 성공 쿠폰 발급 모달 -->
+  <div id="success-modal" class="hidden fixed inset-0 bg-slate-900/80 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl border-2 border-amber-500">
+      <div class="waffle-navy text-white p-5 text-center relative">
+        <span class="inline-block px-3 py-1 rounded-full bg-amber-500 text-slate-900 text-xs font-black mb-2">🎉 수강신청 성공 (올클 달성)</span>
+        <h3 class="text-xl font-black">와플대학 수강확인증 (쿠폰)</h3>
+        <p class="text-xs text-slate-300 mt-1">매장 카운터 또는 키오스크에서 바코드를 제시하세요</p>
+      </div>
+      <div class="p-6 bg-slate-50">
+        <div class="bg-white border-2 border-dashed border-slate-300 rounded-xl p-4 shadow-sm">
+          <div class="flex justify-between items-center border-b border-slate-200 pb-2 mb-3">
+            <span class="text-xs font-bold text-slate-500">이수구분</span>
+            <span id="coupon-type" class="text-xs font-black px-2 py-0.5 rounded bg-indigo-100 text-indigo-800">전공필수</span>
+          </div>
+          <div class="mb-3">
+            <div class="text-xs text-slate-500">교과목명 (혜택 내용)</div>
+            <div id="coupon-title" class="text-lg font-black text-slate-900 mt-0.5">[봄학기] 생딸기 누텔라 와플 1+1</div>
+            <div id="coupon-benefit" class="text-xs font-bold text-amber-600 mt-1">혜택: 시즌 한정 신메뉴 1+1 증정권</div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-xs bg-slate-100 p-2.5 rounded mb-4">
+            <div><span class="text-slate-500">발급학번:</span> <strong>20268150</strong></div>
+            <div><span class="text-slate-500">유효기간:</span> <strong>발급일로부터 7일</strong></div>
+          </div>
+          <!-- 바코드 -->
+          <div class="barcode w-full rounded"></div>
+          <div id="coupon-code" class="text-center font-mono text-xs tracking-widest text-slate-600 mt-1">WFU-2026-8150-9912</div>
+        </div>
+
+        <div class="mt-5 flex gap-2">
+          <button onclick="closeSuccessModal()" class="flex-1 bg-[#162447] hover:bg-slate-800 text-white font-bold py-2.5 rounded-lg text-sm transition cursor-pointer">
+            쿠폰함 저장 및 확인
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달 4: 수강신청 실패 & 학사경고 면제권 모달 -->
+  <div id="fail-modal" class="hidden fixed inset-0 bg-slate-900/80 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl border-2 border-rose-600">
+      <div class="bg-rose-600 text-white p-5 text-center">
+        <div class="text-3xl mb-1">😭</div>
+        <h3 class="text-xl font-black">수강신청 실패 (여석 부족)</h3>
+        <p class="text-xs text-rose-100 mt-1">해당 강좌는 선착순 정원이 모두 마감되었습니다.</p>
+      </div>
+      <div class="p-6 text-center">
+        <p class="text-sm text-slate-700 mb-4">
+          아쉽게 놓치셨지만 좌절하지 마세요!<br>
+          교무처에서 <strong>재수강 응원 위로 쿠폰</strong>을 발급해 드립니다.
+        </p>
+        <div class="bg-amber-50 border-2 border-amber-400 rounded-xl p-4 mb-5">
+          <span class="text-xs font-black text-amber-800 bg-amber-200 px-2 py-0.5 rounded">위로 장학금 혜택</span>
+          <div class="text-base font-black text-slate-900 mt-2">📜 학사경고 면제권 (전 메뉴 1,000원 할인)</div>
+          <p class="text-xs text-slate-500 mt-1">※ 내일 오전 10시 정정기간(추가 오픈)에 재도전 가능!</p>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="claimConsolationCoupon()" class="flex-1 bg-amber-500 hover:bg-amber-400 text-slate-900 font-black py-2.5 rounded-lg text-sm transition cursor-pointer">
+            학사경고 면제권 받기
+          </button>
+          <button onclick="closeFailModal()" class="px-4 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-2.5 rounded-lg text-sm transition cursor-pointer">
+            닫기
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달 5: 내 시간표 이미지 미리보기 모달 -->
+  <div id="timetable-modal" class="hidden fixed inset-0 bg-slate-900/80 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl">
+      <div class="waffle-navy text-white px-5 py-3 flex items-center justify-between">
+        <span class="font-bold text-sm">📅 2026 계절학기 나의 와플 시간표 (인스타 공유용)</span>
+        <button onclick="closeTimetableModal()" class="text-slate-300 hover:text-white text-lg cursor-pointer">&times;</button>
+      </div>
+      <div class="p-5">
+        <div id="timetable-capture" class="bg-gradient-to-br from-[#162447] to-[#243b73] text-white p-5 rounded-xl shadow-inner">
+          <div class="flex justify-between items-center border-b border-white/20 pb-3 mb-3">
+            <div>
+              <span class="text-[10px] bg-amber-500 text-slate-900 font-black px-2 py-0.5 rounded">WAFFLE UNIV.</span>
+              <h4 class="font-black text-base mt-1">와플러버님의 2026 올클 시간표</h4>
+            </div>
+            <div class="text-right text-xs text-amber-300 font-bold">
+              총 <span id="tt-credits">0</span>학점 이수
+            </div>
+          </div>
+          <div id="timetable-items" class="space-y-2 min-h-[140px]">
+            <!-- 시간표 항목 -->
+          </div>
+          <div class="mt-4 pt-2 border-t border-white/10 text-[11px] text-slate-300 flex justify-between">
+            <span>#와플대학 #수강신청올클 #계절학기</span>
+            <span>@waffleuniv_official</span>
+          </div>
+        </div>
+        <button onclick="alert('시간표 카드가 클립보드에 저장되었습니다! 인스타그램 스토리에 공유해보세요 🧇'); closeTimetableModal();"
+          class="w-full mt-4 bg-amber-500 hover:bg-amber-400 text-slate-900 font-black py-2.5 rounded-lg text-sm transition cursor-pointer">
+          📸 시간표 이미지 저장 및 공유하기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 1. 개설 강좌 데이터 (계절학기 신메뉴 + 베스트 조합 + 마감 시나리오 포함)
+    const courses = [
+      {
+        id: 'WF101',
+        type: '전공필수',
+        title: '[봄학기] 논산 생딸기 누텔라 와플',
+        benefit: '시즌 신메뉴 1+1 쿠폰',
+        credits: 3,
+        prof: '딸기장인 교수',
+        time: '월 1교시 (09:00~10:30)',
+        remaining: 7,
+        total: 100,
+        isSoldOutDemo: false
+      },
+      {
+        id: 'WF102',
+        type: '전공필수',
+        title: '[여름학기] 제주 애플망고 젤라또 와플',
+        benefit: '시즌 신메뉴 50% 할인권',
+        credits: 3,
+        prof: '망고총장 교수',
+        time: '화 2교시 (10:30~12:00)',
+        remaining: 14,
+        total: 100,
+        isSoldOutDemo: false
+      },
+      {
+        id: 'WF103',
+        type: '전공필수',
+        title: '[가을학기] 해남 꿀고구마 & 호두 크림와플',
+        benefit: '지역농산물 콜라보 무료 시식권',
+        credits: 3,
+        prof: '구황작물 교수',
+        time: '수 3교시 (13:00~14:30)',
+        remaining: 23,
+        total: 150,
+        isSoldOutDemo: false
+      },
+      {
+        id: 'WF201',
+        type: '전공선택',
+        title: '애플시나몬와플 + 아메리카노 공강 세트',
+        benefit: '베스트 세트 50% 할인 쿠폰',
+        credits: 2,
+        prof: '카페인 수혈 교수',
+        time: '목 4교시 (14:30~16:00)',
+        remaining: 89,
+        total: 500,
+        isSoldOutDemo: false
+      },
+      {
+        id: 'WF202',
+        type: '전공선택',
+        title: '스노우와플 + 쫀득 젤라또 추가학점반',
+        benefit: '젤라또 1스쿱 무료 증정권',
+        credits: 2,
+        prof: '당충전 교수',
+        time: '금 2교시 (10:30~12:00)',
+        remaining: 142,
+        total: 500,
+        isSoldOutDemo: false
+      },
+      {
+        id: 'WF301',
+        type: '교양필수',
+        title: '와플대학 크림 변경 및 토핑 무한탐구',
+        benefit: '프리미엄 토핑 1종 무료 추가권',
+        credits: 1,
+        prof: '생크림 조교',
+        time: '상시 (자율수강)',
+        remaining: 612,
+        total: 2000,
+        isSoldOutDemo: false
+      },
+      {
+        id: 'WF999',
+        type: '전공필수',
+        title: '[마감임박] 제주 한라봉 리미티드 에디션',
+        benefit: '한라봉 와플 무료 쿠폰 (클릭 시 마감 체험)',
+        credits: 3,
+        prof: '한라봉 학장',
+        time: '금 1교시 (09:00~10:30)',
+        remaining: 0,
+        total: 50,
+        isSoldOutDemo: true
+      }
+    ];
+
+    // 2. 와플대학 밈 보안문자(캡차) 퀴즈 데이터
+    const captchaQuizzes = [
+      {
+        q: "와플대학의 시그니처 메뉴이자, 사과잼과 시나몬 파우더가 어우러진 근본 와플은?",
+        options: ["1. 애플시나몬와플", "2. 김치볶음밥와플", "3. 민트초코마라와플"],
+        answer: 0
+      },
+      {
+        q: "다음 중 와플대학 '계절학기' 콘셉트에 해당하는 메뉴가 아닌 것은?",
+        options: ["1. 봄학기 생딸기 와플", "2. 여름학기 애플망고 와플", "3. 겨울학기 방어회 와플"],
+        answer: 2
+      },
+      {
+        q: "와플대학 수강신청에서 모든 과목 쿠폰을 싹쓸이하는 것을 뜻하는 대학가 용어는?",
+        options: ["1. 학사경고", "2. 올클 (All-Clear)", "3. 자체휴강"],
+        answer: 1
+      }
+    ];
+
+    let currentFilter = 'ALL';
+    let registeredCourses = [];
+    let pendingCourse = null;
+    let currentQuiz = null;
+
+    // 실시간 서버 시계 업데이트
+    function updateServerClock() {
+      const now = new Date();
+      const h = String(now.getHours()).padStart(2, '0');
+      const m = String(now.getMinutes()).padStart(2, '0');
+      const s = String(now.getSeconds()).padStart(2, '0');
+      const ms = String(Math.floor(now.getMilliseconds() / 10)).padStart(2, '0');
+      document.getElementById('server-clock').textContent = `${h}:${m}:${s}.${ms}`;
+    }
+    setInterval(updateServerClock, 50);
+
+    // 실시간 여석 & 동시접속자 변동 시뮬레이션 (긴장감 조성)
+    setInterval(() => {
+      const usersEl = document.getElementById('concurrent-users');
+      const delta = Math.floor(Math.random() * 41) - 18;
+      const currentUsers = parseInt(usersEl.textContent.replace(/,/g, ''), 10);
+      usersEl.textContent = Math.max(12000, currentUsers + delta).toLocaleString();
+
+      // 인기 과목 여석 간헐적 감소 연출
+      if (Math.random() < 0.35) {
+        const target = courses[Math.floor(Math.random() * 3)];
+        if (target && target.remaining > 2) {
+          target.remaining -= 1;
+          renderCourses();
+        }
+      }
+    }, 2500);
+
+    // 정각 오픈 카운트다운 시뮬레이션
+    function startCountdownSim() {
+      const overlay = document.getElementById('countdown-overlay');
+      const numEl = document.getElementById('countdown-number');
+      overlay.classList.remove('hidden');
+      let count = 3;
+      numEl.textContent = count;
+
+      const timer = setInterval(() => {
+        count -= 1;
+        if (count > 0) {
+          numEl.textContent = count;
+        } else if (count === 0) {
+          numEl.textContent = "OPEN!";
+          numEl.classList.add('text-amber-400');
+        } else {
+          clearInterval(timer);
+          overlay.classList.add('hidden');
+          numEl.classList.remove('text-amber-400');
+        }
+      }, 750);
+    }
+
+    // 이수구분 필터 변경
+    function filterCourses(type) {
+      currentFilter = type;
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        if (btn.dataset.filter === type) {
+          btn.classList.remove('bg-slate-100', 'text-slate-700');
+          btn.classList.add('bg-[#162447]', 'text-white');
+        } else {
+          btn.classList.remove('bg-[#162447]', 'text-white');
+          btn.classList.add('bg-slate-100', 'text-slate-700');
+        }
+      });
+      renderCourses();
+    }
+
+    // 강좌 테이블 렌더링
+    function renderCourses() {
+      const tbody = document.getElementById('course-table-body');
+      const keyword = document.getElementById('search-input').value.trim().toLowerCase();
+      tbody.innerHTML = '';
+
+      const filtered = courses.filter(c => {
+        const matchType = currentFilter === 'ALL' || c.type === currentFilter;
+        const matchKeyword = c.title.toLowerCase().includes(keyword) || c.benefit.toLowerCase().includes(keyword);
+        return matchType && matchKeyword;
+      });
+
+      filtered.forEach(course => {
+        const isRegistered = registeredCourses.some(r => r.id === course.id);
+        const isSoldOut = course.remaining <= 0;
+        const percent = Math.round(((course.total - course.remaining) / course.total) * 100);
+
+        let badgeColor = 'bg-slate-100 text-slate-700';
+        if (course.type === '전공필수') badgeColor = 'bg-rose-100 text-rose-800';
+        if (course.type === '전공선택') badgeColor = 'bg-indigo-100 text-indigo-800';
+        if (course.type === '교양필수') badgeColor = 'bg-emerald-100 text-emerald-800';
+
+        let actionBtn = '';
+        if (isRegistered) {
+          actionBtn = `<span class="inline-block px-2.5 py-1 rounded bg-emerald-600 text-white text-xs font-bold">신청완료</span>`;
+        } else if (isSoldOut) {
+          actionBtn = `<button onclick="handleApply('${course.id}')" class="px-3 py-1 rounded bg-slate-300 hover:bg-slate-400 text-slate-700 text-xs font-bold cursor-pointer">마감(도전)</button>`;
+        } else {
+          actionBtn = `<button onclick="handleApply('${course.id}')" class="px-3 py-1 rounded bg-[#162447] hover:bg-amber-500 hover:text-slate-900 text-white text-xs font-bold transition shadow-sm cursor-pointer">신청</button>`;
+        }
+
+        const tr = document.createElement('tr');
+        tr.className = isSoldOut ? 'bg-slate-50/80 text-slate-400' : 'hover:bg-amber-50/40 transition';
+        tr.innerHTML = `
+          <td class="portal-cell text-center">${actionBtn}</td>
+          <td class="portal-cell text-center"><span class="px-2 py-0.5 rounded text-xs font-bold ${badgeColor}">${course.type}</span></td>
+          <td class="portal-cell text-center font-mono text-xs">${course.id}</td>
+          <td class="portal-cell">
+            <div class="font-bold text-slate-900 ${isSoldOut ? 'line-through text-slate-400' : ''}">${course.title}</div>
+            <div class="text-xs text-amber-600 font-bold mt-0.5">🎁 ${course.benefit}</div>
+          </td>
+          <td class="portal-cell text-center font-bold">${course.credits}</td>
+          <td class="portal-cell text-center text-xs">${course.prof}</td>
+          <td class="portal-cell text-center text-xs">${course.time}</td>
+          <td class="portal-cell text-center">
+            <div class="text-xs font-black ${course.remaining <= 15 && !isSoldOut ? 'text-rose-600' : 'text-slate-700'}">
+              ${course.remaining} / ${course.total}명
+            </div>
+            <div class="w-full bg-slate-200 h-1.5 rounded-full mt-1 overflow-hidden">
+              <div class="h-full ${isSoldOut ? 'bg-slate-400' : 'bg-amber-500'}" style="width: ${percent}%"></div>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // 수강신청 버튼 클릭 핸들러
+    function handleApply(courseId) {
+      const course = courses.find(c => c.id === courseId);
+      if (!course) return;
+
+      const currentCredits = registeredCourses.reduce((sum, c) => sum + c.credits, 0);
+      if (!course.isSoldOutDemo && currentCredits + course.credits > 9) {
+        alert('신청 가능 최대 학점(9학점)을 초과했습니다!');
+        return;
+      }
+
+      pendingCourse = course;
+
+      // 1단계: 서버 대기열 연출 (1.2초)
+      const queueModal = document.getElementById('queue-modal');
+      const queueNumEl = document.getElementById('queue-number');
+      queueModal.classList.remove('hidden');
+
+      let waitNum = Math.floor(Math.random() * 900) + 400;
+      queueNumEl.textContent = `${waitNum.toLocaleString()} 명`;
+
+      const qTimer = setInterval(() => {
+        waitNum = Math.max(0, waitNum - Math.floor(Math.random() * 450 + 250));
+        queueNumEl.textContent = `${waitNum.toLocaleString()} 명`;
+      }, 300);
+
+      setTimeout(() => {
+        clearInterval(qTimer);
+        queueModal.classList.add('hidden');
+
+        // 마감 데모 과목일 경우 실패 모달 표시
+        if (course.isSoldOutDemo || course.remaining <= 0) {
+          document.getElementById('fail-modal').classList.remove('hidden');
+        } else {
+          // 2단계: 매크로 방지 보안문자 모달 오픈
+          openCaptchaModal();
+        }
+      }, 1200);
+    }
+
+    // 매크로 방지 퀴즈 모달 열기
+    function openCaptchaModal() {
+      currentQuiz = captchaQuizzes[Math.floor(Math.random() * captchaQuizzes.length)];
+      document.getElementById('captcha-question').textContent = currentQuiz.q;
+      document.getElementById('captcha-error').classList.add('hidden');
+
+      const optionsDiv = document.getElementById('captcha-options');
+      optionsDiv.innerHTML = '';
+
+      currentQuiz.options.forEach((opt, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'w-full text-left px-4 py-2.5 rounded-lg border border-slate-300 hover:border-amber-500 hover:bg-amber-50 text-sm font-bold text-slate-800 transition cursor-pointer';
+        btn.textContent = opt;
+        btn.onclick = () => verifyCaptcha(idx);
+        optionsDiv.appendChild(btn);
+      });
+
+      document.getElementById('captcha-modal').classList.remove('hidden');
+    }
+
+    function closeCaptchaModal() {
+      document.getElementById('captcha-modal').classList.add('hidden');
+    }
+
+    // 캡차 정답 검증
+    function verifyCaptcha(selectedIndex) {
+      if (selectedIndex === currentQuiz.answer) {
+        closeCaptchaModal();
+        completeRegistration(pendingCourse);
+      } else {
+        document.getElementById('captcha-error').classList.remove('hidden');
+      }
+    }
+
+    // 수강신청 최종 성공 처리
+    function completeRegistration(course) {
+      course.remaining = Math.max(0, course.remaining - 1);
+      const code = `WFU-2026-${Math.floor(1000 + Math.random() * 9000)}`;
+      registeredCourses.push({ ...course, couponCode: code });
+
+      // 성공 모달 세팅
+      document.getElementById('coupon-type').textContent = course.type;
+      document.getElementById('coupon-title').textContent = course.title;
+      document.getElementById('coupon-benefit').textContent = `혜택: ${course.benefit}`;
+      document.getElementById('coupon-code').textContent = code;
+      document.getElementById('success-modal').classList.remove('hidden');
+
+      // 폭죽 효과
+      if (typeof confetti === 'function') {
+        confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
+      }
+
+      renderCourses();
+      renderRegisteredCourses();
+    }
+
+    function closeSuccessModal() {
+      document.getElementById('success-modal').classList.add('hidden');
+    }
+
+    function closeFailModal() {
+      document.getElementById('fail-modal').classList.add('hidden');
+    }
+
+    // 학사경고 면제권 (위로 쿠폰) 수령
+    function claimConsolationCoupon() {
+      closeFailModal();
+      const consolation = {
+        id: 'WF000',
+        type: '특별장학',
+        title: '📜 학사경고 면제권 (재수강 응원 쿠폰)',
+        benefit: '전 메뉴 1,000원 즉시 할인권',
+        credits: 0,
+        time: '상시 사용 가능',
+        couponCode: `WFU-SAVE-${Math.floor(1000 + Math.random() * 9000)}`
+      };
+
+      if (!registeredCourses.some(r => r.id === 'WF000')) {
+        registeredCourses.push(consolation);
+        renderRegisteredCourses();
+      }
+      alert('학사경고 면제권(1,000원 할인 쿠폰)이 하단 쿠폰함에 발급되었습니다!');
+    }
+
+    // 하단 발급 쿠폰함 렌더링
+    function renderRegisteredCourses() {
+      const emptyEl = document.getElementById('empty-registered');
+      const cardsEl = document.getElementById('registered-cards');
+      const totalCredits = registeredCourses.reduce((sum, c) => sum + c.credits, 0);
+
+      document.getElementById('current-credits').textContent = totalCredits;
+      document.getElementById('registered-count').textContent = registeredCourses.length;
+
+      if (registeredCourses.length === 0) {
+        emptyEl.classList.remove('hidden');
+        cardsEl.classList.add('hidden');
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      cardsEl.classList.remove('hidden');
+      cardsEl.innerHTML = '';
+
+      registeredCourses.forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'border-2 border-slate-200 rounded-xl p-4 bg-slate-50 flex flex-col justify-between shadow-sm';
+        card.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[11px] font-black px-2 py-0.5 rounded bg-[#162447] text-amber-400">${item.type} · ${item.credits}학점</span>
+              <span class="text-[11px] font-mono text-slate-500">${item.couponCode}</span>
+            </div>
+            <h4 class="font-black text-slate-900 text-sm">${item.title}</h4>
+            <p class="text-xs font-bold text-amber-600 mt-1">🎁 ${item.benefit}</p>
+          </div>
+          <div class="mt-4 pt-3 border-t border-dashed border-slate-300">
+            <div class="barcode h-8 rounded"></div>
+          </div>
+        `;
+        cardsEl.appendChild(card);
+      });
+    }
+
+    // 내 시간표 미리보기 모달
+    function openTimetableModal() {
+      const container = document.getElementById('timetable-items');
+      const totalCredits = registeredCourses.reduce((sum, c) => sum + c.credits, 0);
+      document.getElementById('tt-credits').textContent = totalCredits;
+
+      if (registeredCourses.length === 0) {
+        container.innerHTML = `<div class="text-center text-xs text-slate-300 py-10">아직 신청된 과목이 없습니다. 먼저 수강신청을 진행해주세요!</div>`;
+      } else {
+        container.innerHTML = registeredCourses.map(c => `
+          <div class="bg-white/10 backdrop-blur-sm rounded-lg p-2.5 flex items-center justify-between">
+            <div>
+              <div class="text-xs font-black text-amber-300">${c.title}</div>
+              <div class="text-[11px] text-slate-200">${c.time} | ${c.benefit}</div>
+            </div>
+            <span class="text-xs font-black bg-amber-500 text-slate-900 px-2 py-0.5 rounded">${c.credits}학점</span>
+          </div>
+        `).join('');
+      }
+      document.getElementById('timetable-modal').classList.remove('hidden');
+    }
+
+    function closeTimetableModal() {
+      document.getElementById('timetable-modal').classList.add('hidden');
+    }
+
+    // 초기 렌더링
+    renderCourses();
+  </script>
+</body>
+</html>
